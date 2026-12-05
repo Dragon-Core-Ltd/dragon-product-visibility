@@ -179,7 +179,7 @@ Yes, the plugin declares HPOS compatibility.
 == Upgrade Notice ==
 
 = 1.0.15 =
-Renamed to Dragon Product Visibility. Product rules move to new names automatically and stay in force throughout, and uninstall removes only this plugin's own data.
+Renamed to Dragon Product Visibility. Product rules move to new names automatically and stay in force throughout, and uninstall removes only this plugin's own data. Do not go back to 1.0.14 after updating: it cannot read the moved rules, so restricted products would show to everyone.
 
 = 1.0.14 =
 Hidden products are no longer named in cart errors, checkout links, feeds or redirects, and category and tag rules can target every role. Widget and product grid caches from before the update clear at the next product save or WooCommerce cache reset.
