@@ -95,7 +95,6 @@ final class UninstallOptInTest extends TestCase {
 			'dragonproductvisibility_db_version'               => '1.0.15',
 			'dragonproductvisibility_bulk_rules'               => array(),
 			'dragonproductvisibility_legacy_prefix_migrated'   => 1,
-			'dragonproductvisibility_meta_keys_migrated'       => 1,
 			'dragonproductvisibility_delete_data_on_uninstall' => '1',
 			'dpv_version'                                      => '1.0.0',
 			'dpv_delete_data_on_uninstall'                     => '1',

@@ -39,9 +39,12 @@ class Customer_Visibility {
 	const LEGACY_ROLES_META = '_dpv_visible_roles';
 
 	/**
-	 * Set once the product meta has been moved to the current keys.
+	 * Legacy key of each current meta key.
 	 */
-	const META_MIGRATED_OPTION = 'dragonproductvisibility_meta_keys_migrated';
+	const LEGACY_KEYS = array(
+		self::MODE_META  => self::LEGACY_MODE_META,
+		self::ROLES_META => self::LEGACY_ROLES_META,
+	);
 
 	/**
 	 * Storage engines that honour START TRANSACTION and ROLLBACK. Anything else,
@@ -50,47 +53,24 @@ class Customer_Visibility {
 	const TRANSACTIONAL_ENGINES = array( 'innodb', 'xtradb' );
 
 	/**
-	 * Meta key the restriction mode is stored under on this site: the legacy
-	 * key until the rename has been confirmed, so a migration that did not
-	 * finish never reads a restricted product as unrestricted.
+	 * A product's stored rule value, as get_post_meta( $id, $key, true ) would
+	 * return it. A row under the legacy key wins wherever it exists: the plugin
+	 * moves those rows to the current key and never writes them, so one that
+	 * exists was written later by an older copy of the plugin, an import or a
+	 * staging push, and is the rule the owner meant.
 	 *
-	 * @return string
+	 * @param int    $product_id Product ID.
+	 * @param string $key        self::MODE_META or self::ROLES_META.
+	 * @return mixed
 	 */
-	public static function mode_key(): string {
-		return self::meta_migrated() ? self::MODE_META : self::LEGACY_MODE_META;
-	}
+	public static function meta( int $product_id, string $key ) {
+		$legacy = get_post_meta( $product_id, self::LEGACY_KEYS[ $key ], false );
 
-	/**
-	 * Meta key the role list is stored under on this site.
-	 *
-	 * @return string
-	 */
-	public static function roles_key(): string {
-		return self::meta_migrated() ? self::ROLES_META : self::LEGACY_ROLES_META;
-	}
+		if ( is_array( $legacy ) && array() !== $legacy ) {
+			return $legacy[0];
+		}
 
-	/**
-	 * Sites (blog IDs) whose rename was confirmed in this request, so the
-	 * current keys are used even if storing the done flag failed.
-	 *
-	 * @var array<int, bool>
-	 */
-	private static array $confirmed_sites = array();
-
-	/**
-	 * Record that the current site's product meta is on the current keys.
-	 */
-	public static function confirm_meta_migrated(): void {
-		self::$confirmed_sites[ get_current_blog_id() ] = true;
-	}
-
-	/**
-	 * Whether the product meta rename has been confirmed on this site.
-	 *
-	 * @return bool
-	 */
-	private static function meta_migrated(): bool {
-		return isset( self::$confirmed_sites[ get_current_blog_id() ] ) || (bool) get_option( self::META_MIGRATED_OPTION );
+		return get_post_meta( $product_id, $key, true );
 	}
 
 	/**
@@ -157,8 +137,9 @@ class Customer_Visibility {
 		// order depends on the stored mode, and a failure is reported against
 		// this state rather than against what the save was asked to store.
 		$previous = self::read_state( $product_id );
+		$legacy   = self::read_legacy( $product_id );
 
-		if ( null === $previous ) {
+		if ( null === $previous || null === $legacy ) {
 			return self::unchanged(
 				__( 'Visibility rules could not be saved because the product\'s current rules could not be read. The product keeps its previous rules.', 'dragon-product-visibility' )
 			);
@@ -166,7 +147,7 @@ class Customer_Visibility {
 
 		return self::apply(
 			$product_id,
-			self::plan( $previous, $mode, $roles, $customer_ids ),
+			self::plan( $previous, $legacy, $mode, $roles, $customer_ids ),
 			$previous,
 			self::storage_is_transactional()
 		);
@@ -185,13 +166,18 @@ class Customer_Visibility {
 	 * no stored mode the rows do not affect visibility at all and either order is
 	 * safe.
 	 *
+	 * A legacy row decides while it exists, so each current key is written and
+	 * then its legacy row (if any) removed, roles before mode: the moment each
+	 * value takes effect keeps the same order as without legacy rows.
+	 *
 	 * @param array    $previous     Stored state from read_state().
+	 * @param array    $legacy       Legacy rows from read_legacy(), key => value.
 	 * @param string   $mode         Requested mode.
 	 * @param string[] $roles        Requested role keys.
 	 * @param int[]    $customer_ids Requested customer IDs.
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function plan( array $previous, string $mode, array $roles, array $customer_ids ): array {
+	private static function plan( array $previous, array $legacy, string $mode, array $roles, array $customer_ids ): array {
 		$deletes = array();
 		foreach ( array_diff( $previous['customers'], $customer_ids ) as $customer_id ) {
 			$deletes[] = array(
@@ -214,17 +200,33 @@ class Customer_Visibility {
 
 		$ops[] = array(
 			'type'    => 'meta',
-			'key'     => self::roles_key(),
+			'key'     => self::ROLES_META,
 			'value'   => $roles,
 			'restore' => $previous['roles'],
 		);
 
+		if ( array_key_exists( self::LEGACY_ROLES_META, $legacy ) ) {
+			$ops[] = array(
+				'type'    => 'delete_meta',
+				'key'     => self::LEGACY_ROLES_META,
+				'restore' => $legacy[ self::LEGACY_ROLES_META ],
+			);
+		}
+
 		$ops[] = array(
 			'type'    => 'meta',
-			'key'     => self::mode_key(),
+			'key'     => self::MODE_META,
 			'value'   => $mode,
 			'restore' => $previous['mode'],
 		);
+
+		if ( array_key_exists( self::LEGACY_MODE_META, $legacy ) ) {
+			$ops[] = array(
+				'type'    => 'delete_meta',
+				'key'     => self::LEGACY_MODE_META,
+				'restore' => $legacy[ self::LEGACY_MODE_META ],
+			);
+		}
 
 		return $ops;
 	}
@@ -288,6 +290,10 @@ class Customer_Visibility {
 				if ( ! self::write_meta( $product_id, $op['key'], $op['value'] ) ) {
 					return false;
 				}
+			} elseif ( 'delete_meta' === $op['type'] ) {
+				if ( ! self::delete_meta( $product_id, $op['key'] ) ) {
+					return false;
+				}
 			} elseif ( 'insert' === $op['type'] ) {
 				if ( ! self::insert_row( $product_id, $op['customer_id'] ) ) {
 					return false;
@@ -329,6 +335,11 @@ class Customer_Visibility {
 				if ( $op['removed'] > 0 ) {
 					self::insert_row( $product_id, $op['customer_id'] );
 				}
+				continue;
+			}
+
+			if ( 'delete_meta' === $op['type'] ) {
+				update_post_meta( $product_id, $op['key'], $op['restore'] );
 				continue;
 			}
 
@@ -489,13 +500,13 @@ class Customer_Visibility {
 		global $wpdb;
 
 		$failed = false;
-		$mode   = self::read_meta( $product_id, self::mode_key(), $failed );
+		$mode   = self::read_rule_meta( $product_id, self::MODE_META, $failed );
 
 		if ( $failed ) {
 			return null;
 		}
 
-		$roles = self::read_meta( $product_id, self::roles_key(), $failed );
+		$roles = self::read_rule_meta( $product_id, self::ROLES_META, $failed );
 
 		if ( $failed ) {
 			return null;
@@ -527,6 +538,66 @@ class Customer_Visibility {
 			'roles'     => is_array( $roles ) ? array_values( array_map( 'strval', $roles ) ) : array(),
 			'customers' => $customers,
 		);
+	}
+
+	/**
+	 * The rule value in force for one key, read like meta(): the legacy row
+	 * when there is one, the current key otherwise.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $key        self::MODE_META or self::ROLES_META.
+	 * @param bool   $failed     Set to true when a read failed.
+	 * @return mixed Stored value, or null when neither row exists.
+	 */
+	private static function read_rule_meta( int $product_id, string $key, bool &$failed ) {
+		$legacy = self::read_meta( $product_id, self::LEGACY_KEYS[ $key ], $failed );
+
+		if ( $failed || null !== $legacy ) {
+			return $legacy;
+		}
+
+		return self::read_meta( $product_id, $key, $failed );
+	}
+
+	/**
+	 * The product's rows under the legacy keys.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return array<string, mixed>|null Legacy key => value for each row that exists; null when a read failed.
+	 */
+	private static function read_legacy( int $product_id ): ?array {
+		$rows = array();
+
+		foreach ( self::LEGACY_KEYS as $legacy_key ) {
+			$failed = false;
+			$value  = self::read_meta( $product_id, $legacy_key, $failed );
+
+			if ( $failed ) {
+				return null;
+			}
+
+			if ( null !== $value ) {
+				$rows[ $legacy_key ] = $value;
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Delete one meta key of a product and confirm it is gone from the database.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $key        Meta key.
+	 * @return bool
+	 */
+	private static function delete_meta( int $product_id, string $key ): bool {
+		delete_post_meta( $product_id, $key );
+
+		$failed = false;
+		$stored = self::read_meta( $product_id, $key, $failed );
+
+		return ! $failed && null === $stored;
 	}
 
 	/**

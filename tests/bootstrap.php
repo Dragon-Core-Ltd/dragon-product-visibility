@@ -53,8 +53,9 @@ if ( ! function_exists( 'translate_user_role' ) ) {
 
 function dpv_test_reset(): \DragonProductVisibility\Tests\Fake_Wpdb {
 	$GLOBALS['wpdb']                       = new \DragonProductVisibility\Tests\Fake_Wpdb();
-	// A site already on the 1.0.15 meta keys; migration tests clear this.
-	$GLOBALS['dpv_test_options']           = array( 'dragonproductvisibility_meta_keys_migrated' => 1 );
+	$GLOBALS['dpv_test_options']           = array();
+	$GLOBALS['dpv_test_meta_delete_fail']  = array();
+	$GLOBALS['dpv_test_doing_cron']        = false;
 	$GLOBALS['dpv_test_user_meta']         = array();
 	$GLOBALS['dpv_test_option_write_fail'] = false;
 	$GLOBALS['dpv_test_meta']              = array();
@@ -98,19 +99,7 @@ function dpv_test_reset(): \DragonProductVisibility\Tests\Fake_Wpdb {
 	$_POST                                 = array();
 	$_GET                                  = array();
 	$_REQUEST                              = array();
-	dpv_test_reset_confirmed_sites();
 	return $GLOBALS['wpdb'];
-}
-
-/**
- * Forget the in-request record of confirmed meta renames, as a new request would.
- */
-function dpv_test_reset_confirmed_sites(): void {
-	if ( class_exists( '\\DragonProductVisibility\\Customer_Visibility', false ) ) {
-		$confirmed = new \ReflectionProperty( '\\DragonProductVisibility\\Customer_Visibility', 'confirmed_sites' );
-		$confirmed->setAccessible( true );
-		$confirmed->setValue( null, array() );
-	}
 }
 
 function __( $text, $domain = 'default' ) {
@@ -264,6 +253,10 @@ function is_admin() {
 
 function wp_doing_ajax() {
 	return (bool) ( $GLOBALS['dpv_test_doing_ajax'] ?? false );
+}
+
+function wp_doing_cron() {
+	return (bool) ( $GLOBALS['dpv_test_doing_cron'] ?? false );
 }
 
 function get_userdata( $user_id ) {
@@ -869,6 +862,19 @@ function update_post_meta( $post_id, $key, $value, $prev_value = '' ) {
 		return false;
 	}
 	$GLOBALS['dpv_test_meta'][ $post_id ][ $key ] = $value;
+	return true;
+}
+
+// Core: deletes the post's rows for the key; false when none was deleted.
+function delete_post_meta( $post_id, $meta_key, $meta_value = '' ) {
+	unset( $meta_value );
+	if ( in_array( $meta_key, (array) ( $GLOBALS['dpv_test_meta_delete_fail'] ?? array() ), true ) ) {
+		return false;
+	}
+	if ( ! array_key_exists( $meta_key, (array) ( $GLOBALS['dpv_test_meta'][ $post_id ] ?? array() ) ) ) {
+		return false;
+	}
+	unset( $GLOBALS['dpv_test_meta'][ $post_id ][ $meta_key ] );
 	return true;
 }
 

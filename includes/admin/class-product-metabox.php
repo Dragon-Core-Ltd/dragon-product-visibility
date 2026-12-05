@@ -147,8 +147,8 @@ class Product_Metabox {
 		global $post;
 
 		// Get saved data
-		$restriction_mode = get_post_meta( $post->ID, Customer_Visibility::mode_key(), true );
-		$visible_roles    = get_post_meta( $post->ID, Customer_Visibility::roles_key(), true );
+		$restriction_mode = Customer_Visibility::meta( $post->ID, Customer_Visibility::MODE_META );
+		$visible_roles    = Customer_Visibility::meta( $post->ID, Customer_Visibility::ROLES_META );
 		if ( ! is_array( $visible_roles ) ) {
 			$visible_roles = array();
 		}

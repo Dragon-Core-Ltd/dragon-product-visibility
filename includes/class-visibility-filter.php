@@ -1451,7 +1451,7 @@ class Visibility_Filter {
 		}
 
 		// Get restriction mode for this product
-		$restriction_mode = get_post_meta( $product_id, Customer_Visibility::mode_key(), true );
+		$restriction_mode = Customer_Visibility::meta( $product_id, Customer_Visibility::MODE_META );
 
 		// An explicit per-product rule takes precedence over any category/tag rule,
 		// so it decides on its own (a per-product allow can even override a hiding
@@ -1656,7 +1656,7 @@ class Visibility_Filter {
 			return false;
 		}
 
-		$allowed_roles = get_post_meta( $product_id, Customer_Visibility::roles_key(), true );
+		$allowed_roles = Customer_Visibility::meta( $product_id, Customer_Visibility::ROLES_META );
 
 		if ( ! is_array( $allowed_roles ) || empty( $allowed_roles ) ) {
 			return false;
@@ -1696,9 +1696,10 @@ class Visibility_Filter {
 		$products_with_restrictions = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT DISTINCT post_id FROM {$wpdb->postmeta}
-             WHERE meta_key = %s
+             WHERE meta_key IN (%s, %s)
              AND meta_value IN ('whitelist', 'blacklist')",
-				Customer_Visibility::mode_key()
+				Customer_Visibility::MODE_META,
+				Customer_Visibility::LEGACY_MODE_META
 			)
 		);
 

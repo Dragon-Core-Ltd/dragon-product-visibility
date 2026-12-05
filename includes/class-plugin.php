@@ -42,7 +42,9 @@ final class Plugin {
 	private function __construct() {
 		self::migrate_legacy_prefix();
 		$this->includes();
-		self::migrate_short_prefix_keys();
+		if ( self::moves_legacy_keys_in_this_request() ) {
+			self::move_legacy_keys();
+		}
 		$this->init_hooks();
 	}
 
@@ -115,25 +117,46 @@ final class Plugin {
 	const OPT_IN_OPTION        = 'dragonproductvisibility_delete_data_on_uninstall';
 
 	/**
-	 * Move the uninstall opt-in, the product meta and the user meta off the
-	 * three-letter dpv_ prefix (1.0.15).
+	 * The user meta value in force: the legacy row when there is one (written
+	 * later by an older copy of the plugin), the current key otherwise.
 	 *
-	 * Runs on every request type before any visibility decision, so a shop
-	 * that auto-updates never serves a product without its rules. Each product
-	 * meta row is renamed by one UPDATE, so the mode and the role list move
-	 * together; the done flag is only set once no legacy row is left, and until
-	 * then Customer_Visibility keeps reading the legacy keys. Meta caches of
-	 * every renamed row are cleared, because a persistent object cache would
-	 * otherwise keep serving the old key names.
+	 * @param int    $user_id User ID.
+	 * @param string $key     self::NOTICE_DISMISSED_META or self::RECENT_SEARCHES_META.
+	 * @return mixed As get_user_meta( $user_id, $key, true ).
 	 */
-	private static function migrate_short_prefix_keys(): void {
-		if ( get_option( Customer_Visibility::META_MIGRATED_OPTION ) ) {
-			return;
+	public static function user_meta( int $user_id, string $key ) {
+		$legacy = get_user_meta( $user_id, (string) array_search( $key, self::USER_META_RENAMES, true ), false );
+
+		if ( is_array( $legacy ) && array() !== $legacy ) {
+			return $legacy[0];
 		}
 
+		return get_user_meta( $user_id, $key, true );
+	}
+
+	/**
+	 * Whether this request moves data off the dpv_ names: admin, cron and
+	 * WP-CLI requests. Front-end requests only read, and reads honour the
+	 * legacy names, so shoppers never wait on the move.
+	 */
+	private static function moves_legacy_keys_in_this_request(): bool {
+		return is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+	}
+
+	/**
+	 * Move the uninstall opt-in, the product meta and the user meta off the
+	 * three-letter dpv_ names used before 1.0.15.
+	 *
+	 * Not a one-shot migration: an older copy of the plugin, an import or a
+	 * staging push can write legacy rows at any time, so every admin, cron and
+	 * CLI request makes one indexed existence check per meta table and moves
+	 * whatever it finds. Reads never depend on this having run (a legacy row
+	 * always wins, see Customer_Visibility::meta()), so a move that fails or
+	 * has not happened yet changes nothing for shoppers.
+	 */
+	private static function move_legacy_keys(): void {
 		// The opt-in: copied unless the new name is already set, and the old
-		// name removed once the new one reads back. uninstall.php reads both
-		// names, so a failure here never loses the owner's choice.
+		// name removed once the new one reads back. uninstall.php reads both.
 		$legacy_opt_in = get_option( self::LEGACY_OPT_IN_OPTION, null );
 		if ( null !== $legacy_opt_in ) {
 			add_option( self::OPT_IN_OPTION, $legacy_opt_in, '', false );
@@ -144,71 +167,81 @@ final class Plugin {
 
 		global $wpdb;
 
-		// User meta first: if it does not move, stop before the product meta,
-		// so the product meta and the done flag can never disagree.
-		if ( ! self::rename_meta_keys( $wpdb->usermeta, 'user_id', 'user_meta', self::USER_META_RENAMES ) ) {
-			return;
-		}
-
-		$product_meta = array(
-			Customer_Visibility::LEGACY_MODE_META  => Customer_Visibility::MODE_META,
-			Customer_Visibility::LEGACY_ROLES_META => Customer_Visibility::ROLES_META,
+		self::move_meta_keys( $wpdb->usermeta, 'user_id', 'user_meta', self::USER_META_RENAMES );
+		self::move_meta_keys(
+			$wpdb->postmeta,
+			'post_id',
+			'post_meta',
+			array_flip( Customer_Visibility::LEGACY_KEYS )
 		);
-		if ( ! self::rename_meta_keys( $wpdb->postmeta, 'post_id', 'post_meta', $product_meta ) ) {
-			return;
-		}
-
-		// Known for this request even if the flag cannot be stored; a later
-		// request then repeats the check, finds nothing left and stores it.
-		Customer_Visibility::confirm_meta_migrated();
-		update_option( Customer_Visibility::META_MIGRATED_OPTION, 1, true );
 	}
 
 	/**
-	 * Rename two meta keys in one statement and confirm neither is left.
+	 * Move two legacy meta keys onto their current keys.
+	 *
+	 * Where an object has both, the current row is deleted first and the legacy
+	 * row then renamed, so the legacy value (the one in force) is kept and no
+	 * object ends up with two current rows. Between the two statements the
+	 * legacy row still exists and still decides, so no read sees a gap.
 	 *
 	 * @param string                $table     Meta table.
 	 * @param string                $id_column Object ID column (post_id or user_id).
 	 * @param string                $group     Object cache group of the meta.
-	 * @param array<string, string> $renames   Two old key => new key pairs.
-	 * @return bool True when no row carries an old key afterwards.
+	 * @param array<string, string> $renames   Two legacy key => current key pairs.
+	 * @return bool True when no legacy row is left afterwards.
 	 */
-	private static function rename_meta_keys( string $table, string $id_column, string $group, array $renames ): bool {
+	private static function move_meta_keys( string $table, string $id_column, string $group, array $renames ): bool {
 		global $wpdb;
 
 		list( $old_a, $old_b ) = array_keys( $renames );
 		list( $new_a, $new_b ) = array_values( $renames );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off rename of the plugin's own meta keys.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Moves the plugin's own meta keys; meta_key is indexed.
 		$wpdb->last_error = '';
-		$ids              = $wpdb->get_col(
-			$wpdb->prepare( 'SELECT DISTINCT %i FROM %i WHERE meta_key IN (%s, %s)', $id_column, $table, $old_a, $old_b )
+		$found            = $wpdb->get_var(
+			$wpdb->prepare( 'SELECT 1 FROM %i WHERE meta_key IN (%s, %s) LIMIT 1', $table, $old_a, $old_b )
 		);
-		if ( '' !== (string) $wpdb->last_error ) {
-			return false;
+		if ( null === $found ) {
+			return '' === (string) $wpdb->last_error;
 		}
 
-		if ( array() !== $ids ) {
-			$updated = $wpdb->query(
-				$wpdb->prepare(
-					'UPDATE %i SET meta_key = CASE meta_key WHEN %s THEN %s WHEN %s THEN %s ELSE meta_key END WHERE meta_key IN (%s, %s)',
-					$table,
-					$old_a,
-					$new_a,
-					$old_b,
-					$new_b,
-					$old_a,
-					$old_b
-				)
-			);
+		$ids = $wpdb->get_col(
+			$wpdb->prepare( 'SELECT DISTINCT %i FROM %i WHERE meta_key IN (%s, %s)', $id_column, $table, $old_a, $old_b )
+		);
 
-			foreach ( $ids as $id ) {
-				wp_cache_delete( (int) $id, $group );
-			}
+		$cleared = $wpdb->query(
+			$wpdb->prepare(
+				'DELETE cur_meta FROM %i AS cur_meta INNER JOIN %i AS old_meta ON old_meta.%i = cur_meta.%i WHERE ( cur_meta.meta_key = %s AND old_meta.meta_key = %s ) OR ( cur_meta.meta_key = %s AND old_meta.meta_key = %s )',
+				$table,
+				$table,
+				$id_column,
+				$id_column,
+				$new_a,
+				$old_a,
+				$new_b,
+				$old_b
+			)
+		);
 
-			if ( false === $updated ) {
-				return false;
-			}
+		$renamed = false === $cleared ? false : $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET meta_key = CASE meta_key WHEN %s THEN %s WHEN %s THEN %s ELSE meta_key END WHERE meta_key IN (%s, %s)',
+				$table,
+				$old_a,
+				$new_a,
+				$old_b,
+				$new_b,
+				$old_a,
+				$old_b
+			)
+		);
+
+		foreach ( (array) $ids as $id ) {
+			wp_cache_delete( (int) $id, $group );
+		}
+
+		if ( false === $renamed ) {
+			return false;
 		}
 
 		$wpdb->last_error = '';
@@ -309,7 +342,7 @@ final class Plugin {
 		}
 
 		// Don't show if user dismissed the notice.
-		$dismissed = get_user_meta( get_current_user_id(), self::NOTICE_DISMISSED_META, true );
+		$dismissed = self::user_meta( get_current_user_id(), self::NOTICE_DISMISSED_META );
 		if ( $dismissed ) {
 			return;
 		}

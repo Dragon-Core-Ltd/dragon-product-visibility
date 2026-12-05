@@ -73,6 +73,9 @@ final class Fake_Wpdb {
 	/** When true, the restriction-mode lookup matches whitelist/blacklist in any case, as a _ci collation does. */
 	public bool $case_insensitive_mode_lookup = false;
 
+	/** Renames that landed on a key the object already had (two rows in MySQL). */
+	public int $duplicate_meta_rows = 0;
+
 	/** @var string[] query() fails when the SQL contains any of these. */
 	public array $fail_query_containing = array();
 
@@ -107,6 +110,20 @@ final class Fake_Wpdb {
 				return false;
 			}
 		}
+		if ( preg_match( '/^DELETE cur_meta FROM `(wp_postmeta|wp_usermeta)` AS cur_meta INNER JOIN `\\1` AS old_meta ON old_meta.`(post_id|user_id)` = cur_meta.`\\2` WHERE (.*)$/s', $sql, $m ) ) {
+			preg_match_all( "/cur_meta.meta_key = '([^']+)' AND old_meta.meta_key = '([^']+)'/", $m[3], $pairs, PREG_SET_ORDER );
+			$store = 'wp_usermeta' === $m[1] ? 'dpv_test_user_meta' : 'dpv_test_meta';
+			$count = 0;
+			foreach ( (array) $GLOBALS[ $store ] as $id => $meta ) {
+				foreach ( $pairs as $pair ) {
+					if ( array_key_exists( $pair[1], (array) $meta ) && array_key_exists( $pair[2], (array) $meta ) ) {
+						unset( $GLOBALS[ $store ][ $id ][ $pair[1] ] );
+						++$count;
+					}
+				}
+			}
+			return $count;
+		}
 		if ( preg_match( '/^UPDATE `(wp_postmeta|wp_usermeta)` SET meta_key = CASE meta_key (.*) ELSE meta_key END WHERE meta_key IN \((.*)\)$/s', $sql, $m ) ) {
 			preg_match_all( "/WHEN '([^']+)' THEN '([^']+)'/", $m[2], $pairs, PREG_SET_ORDER );
 			$store = 'wp_usermeta' === $m[1] ? 'dpv_test_user_meta' : 'dpv_test_meta';
@@ -114,7 +131,13 @@ final class Fake_Wpdb {
 			foreach ( (array) $GLOBALS[ $store ] as $id => $meta ) {
 				foreach ( $pairs as $pair ) {
 					if ( array_key_exists( $pair[1], (array) $meta ) ) {
-						$GLOBALS[ $store ][ $id ][ $pair[2] ] = $meta[ $pair[1] ];
+						// A rename onto a key the object already has leaves two
+						// rows; reads return the older one, so it is kept here.
+						if ( array_key_exists( $pair[2], (array) $meta ) ) {
+							++$this->duplicate_meta_rows;
+						} else {
+							$GLOBALS[ $store ][ $id ][ $pair[2] ] = $meta[ $pair[1] ];
+						}
 						unset( $GLOBALS[ $store ][ $id ][ $pair[1] ] );
 						++$count;
 					}
@@ -195,6 +218,9 @@ final class Fake_Wpdb {
 	}
 
 	public function get_var( string $sql ) {
+		if ( 0 === strpos( $sql, 'SELECT 1 FROM' ) && null !== ( $in = $this->meta_in_query( $sql ) ) ) {
+			return array() === $this->meta_ids_with( $in[0], $in[1] ) ? null : '1';
+		}
 		if ( 0 === strpos( $sql, 'SELECT COUNT(*)' ) && null !== ( $in = $this->meta_in_query( $sql ) ) ) {
 			$count = 0;
 			foreach ( (array) ( $GLOBALS[ $in[0] ] ?? array() ) as $meta ) {
@@ -252,15 +278,19 @@ final class Fake_Wpdb {
 		if ( 0 === strpos( $sql, 'SELECT DISTINCT `' ) && null !== ( $in = $this->meta_in_query( $sql ) ) ) {
 			return $this->meta_ids_with( $in[0], $in[1] );
 		}
-		if ( false !== strpos( $sql, "SELECT DISTINCT post_id FROM wp_postmeta" ) && preg_match( "/meta_key = '([^']+)'/", $sql, $key ) ) {
+		if ( false !== strpos( $sql, 'SELECT DISTINCT post_id FROM wp_postmeta' ) && preg_match( '/meta_key IN \\(([^)]*)\\)/', $sql, $in ) ) {
+			preg_match_all( "/'([^']+)'/", $in[1], $keys );
 			$out = array();
 			foreach ( $GLOBALS['dpv_test_meta'] as $post_id => $meta ) {
-				$mode = $meta[ $key[1] ] ?? null;
-				if ( $this->case_insensitive_mode_lookup && is_string( $mode ) ) {
-					$mode = strtolower( $mode );
-				}
-				if ( in_array( $mode, array( 'whitelist', 'blacklist' ), true ) ) {
-					$out[] = (string) $post_id;
+				foreach ( $keys[1] as $key ) {
+					$mode = $meta[ $key ] ?? null;
+					if ( $this->case_insensitive_mode_lookup && is_string( $mode ) ) {
+						$mode = strtolower( $mode );
+					}
+					if ( in_array( $mode, array( 'whitelist', 'blacklist' ), true ) ) {
+						$out[] = (string) $post_id;
+						break;
+					}
 				}
 			}
 			return $out;

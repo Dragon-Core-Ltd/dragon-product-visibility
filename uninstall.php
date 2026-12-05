@@ -40,7 +40,6 @@ $dragonproductvisibility_options = array(
 	'dragonproductvisibility_db_version',
 	'dragonproductvisibility_bulk_rules',
 	'dragonproductvisibility_legacy_prefix_migrated',
-	'dragonproductvisibility_meta_keys_migrated',
 	'dragonproductvisibility_restriction_mode',
 	'dragonproductvisibility_hide_restricted_completely',
 	'dragonproductvisibility_show_message_on_direct_access',
