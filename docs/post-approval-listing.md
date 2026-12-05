@@ -1,12 +1,12 @@
-=== Dragon Product Visibility for WooCommerce - Hide Products by User & Role ===
+=== Dragon Product Visibility - Hide Products by User & Role for WooCommerce ===
 
-# Post-approval listing plan: Dragon Product Visibility for WooCommerce
+# Post-approval listing plan: Dragon Product Visibility
 
-For the first release after WordPress.org approves the plugin. Written 2026-12-05, before submission. The line above is the readme title for that release (72 characters); only the readme title line changes, the main file's Plugin Name stays as it is.
+For the first release after WordPress.org approves the plugin. Written 2026-12-05, before submission; the name line updated the same day for 1.0.15. The line above is the readme title for that release (72 characters); only the readme title line changes, the main file's Plugin Name stays "Dragon Product Visibility".
 
-## Name and slug first
+## Name and slug
 
-The Plugin Name today is "Dragon Product Visibility for WooCommerce", so WordPress.org would derive the slug dragon-product-visibility-for-woocommerce, while the folder, text domain, store product and this repo are dragon-product-visibility. The submission queue holds the plugin until the two agree. If the Plugin Name is changed to the bare "Dragon Product Visibility" before submission, the readme title line above has to be rewritten to start with that new name, followed by " - " and the same descriptor (a trailing "for WooCommerce" may then be added). If WordPress.org instead approves it under the longer slug, everything below that names the slug (reviews URL, wporg_slug, SVN) uses the slug WordPress.org assigned.
+Since 1.0.15 the Plugin Name and readme title are the bare "Dragon Product Visibility" (Rich approved the rename on 2026-12-05), so the slug WordPress.org derives from the name, dragon-product-visibility, matches the folder, text domain, store product and this repo. If WordPress.org still assigns a different slug, everything below that names the slug (reviews URL, wporg_slug, SVN) uses the slug WordPress.org assigned.
 
 ## Title descriptor
 
@@ -14,7 +14,7 @@ The Plugin Name today is "Dragon Product Visibility for WooCommerce", so WordPre
 
 - "hide products": 5,422 results, the largest phrase in this niche; Hide Categories and Products for WooCommerce (10,000) leads it.
 - "hide products by user role": 1,471 results; Product Visibility by User Role for WooCommerce (6,000) is 2nd. "User & Role" also covers the per-customer rules this plugin adds: "hide products by customer" (3,162 results) has no visibility tool on page 1.
-- No "WooCommerce" or "Woo" in the descriptor: Plugin Check's trademark check reads the whole readme title, and "WooCommerce" may appear only once, in "for WooCommerce", which the name already has. No "plugin".
+- "WooCommerce" appears once, in the trailing "for WooCommerce", and nowhere else in the title: Plugin Check's trademark check reads the whole readme title and allows the term only in that "for WooCommerce" form. No "Woo" and no "plugin".
 - Not "Hide Products by User Role": that is the existing name Hide Products by User Role for WooCommerce (riaco-hide-products-by-user-role, 50).
 
 ## Review prompt
@@ -27,7 +27,7 @@ The plugin fires no value action yet, so the release adds two, each fired only o
 Then stamp from the template, never by hand, from the workspace root:
 
 ```
-bash tools/review-prompt/generate.sh dragon-product-visibility DragonProductVisibility dragonproductvisibility_ "Dragon Product Visibility for WooCommerce" "'dragonproductvisibility_rules_saved', 'dragonproductvisibility_bulk_rule_added'" "'manage_woocommerce'" product_page_dragonproductvisibility-rules "edit.php?post_type=product"
+bash tools/review-prompt/generate.sh dragon-product-visibility DragonProductVisibility dragonproductvisibility_ "Dragon Product Visibility" "'dragonproductvisibility_rules_saved', 'dragonproductvisibility_bulk_rule_added'" "'manage_woocommerce'" product_page_dragonproductvisibility-rules "edit.php?post_type=product"
 ```
 
 - Screen: the plugin's own screen is Products > Visibility Rules (menu slug `dragonproductvisibility-rules`, capability `manage_woocommerce`), screen id `product_page_dragonproductvisibility-rules`. The prompt shows there only, as the fleet rule says (own screen only), not on product edit screens.
