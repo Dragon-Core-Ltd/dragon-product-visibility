@@ -23,8 +23,8 @@ final class CustomerVisibilityTest extends TestCase {
 	public function test_successful_save_writes_meta_and_rows_inside_one_transaction(): void {
 		$this->assertTrue( Customer_Visibility::save_rules( 10, 'whitelist', array( 'customer' ), array( 5, 7 ) )['saved'] );
 
-		$this->assertSame( 'whitelist', get_post_meta( 10, '_dpv_restriction_mode', true ) );
-		$this->assertSame( array( 'customer' ), get_post_meta( 10, '_dpv_visible_roles', true ) );
+		$this->assertSame( 'whitelist', get_post_meta( 10, '_dragonproductvisibility_restriction_mode', true ) );
+		$this->assertSame( array( 'customer' ), get_post_meta( 10, '_dragonproductvisibility_visible_roles', true ) );
 		$this->assertSame(
 			array(
 				array( 'product_id' => 10, 'customer_id' => 5 ),
@@ -43,7 +43,7 @@ final class CustomerVisibilityTest extends TestCase {
 		$this->assertSame( array( 'START TRANSACTION' ), $this->wpdb->queries, 'nothing may be rolled back or committed when no transaction started' );
 		$this->assertSame( 0, $this->wpdb->insert_calls );
 		$this->assertSame( array(), $this->wpdb->deletes );
-		$this->assertSame( '', get_post_meta( 10, '_dpv_restriction_mode', true ) );
+		$this->assertSame( '', get_post_meta( 10, '_dragonproductvisibility_restriction_mode', true ) );
 	}
 
 	public function test_only_removed_ids_are_deleted_and_only_added_ids_inserted(): void {
@@ -122,7 +122,7 @@ final class CustomerVisibilityTest extends TestCase {
 	}
 
 	public function test_failed_meta_write_rolls_back_and_returns_false(): void {
-		$GLOBALS['dpv_test_meta_write_fail'] = array( '_dpv_visible_roles' );
+		$GLOBALS['dpv_test_meta_write_fail'] = array( '_dragonproductvisibility_visible_roles' );
 
 		$this->assertFalse( Customer_Visibility::save_rules( 10, 'whitelist', array( 'customer' ), array( 5 ) )['saved'] );
 
@@ -131,8 +131,8 @@ final class CustomerVisibilityTest extends TestCase {
 	}
 
 	public function test_unchanged_meta_is_not_mistaken_for_a_failure(): void {
-		update_post_meta( 10, '_dpv_restriction_mode', 'whitelist' );
-		update_post_meta( 10, '_dpv_visible_roles', array( 'customer' ) );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'whitelist' );
+		update_post_meta( 10, '_dragonproductvisibility_visible_roles', array( 'customer' ) );
 
 		$this->assertTrue( Customer_Visibility::save_rules( 10, 'whitelist', array( 'customer' ), array( 5 ) )['saved'] );
 		$this->assertContains( 'COMMIT', $this->wpdb->queries );
@@ -170,7 +170,7 @@ final class CustomerVisibilityTest extends TestCase {
 		$GLOBALS['dpv_test_dbdelta_creates'] = false;
 
 		$this->assertFalse( Customer_Visibility::save_rules( 10, 'whitelist', array( 'customer' ), array( 5 ) )['saved'] );
-		$this->assertSame( '', get_post_meta( 10, '_dpv_restriction_mode', true ), 'no meta may be written when the customer table is unavailable' );
+		$this->assertSame( '', get_post_meta( 10, '_dragonproductvisibility_restriction_mode', true ), 'no meta may be written when the customer table is unavailable' );
 		$this->assertSame( array(), $this->wpdb->queries );
 	}
 
@@ -193,7 +193,7 @@ final class CustomerVisibilityTest extends TestCase {
 
 	public function test_blacklist_insert_failure_on_non_transactional_storage_keeps_the_blocked_customer(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'blacklist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'blacklist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 		);
@@ -214,7 +214,7 @@ final class CustomerVisibilityTest extends TestCase {
 
 	public function test_whitelist_insert_failure_on_non_transactional_storage_does_not_grant_a_new_customer(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'whitelist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'whitelist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 		);
@@ -234,7 +234,7 @@ final class CustomerVisibilityTest extends TestCase {
 
 	public function test_blacklist_delete_failure_on_non_transactional_storage_restores_the_blocked_customer(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'blacklist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'blacklist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 			array( 'product_id' => 10, 'customer_id' => 5 ),
@@ -256,7 +256,7 @@ final class CustomerVisibilityTest extends TestCase {
 
 	public function test_a_failure_whose_compensation_also_fails_reports_the_rules_that_are_stored(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'blacklist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'blacklist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 			array( 'product_id' => 10, 'customer_id' => 5 ),
@@ -280,16 +280,16 @@ final class CustomerVisibilityTest extends TestCase {
 
 	public function test_the_previous_roles_are_put_back_when_the_mode_write_fails(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'whitelist' );
-		update_post_meta( 10, '_dpv_visible_roles', array( 'customer' ) );
-		$GLOBALS['dpv_test_meta_write_fail'] = array( '_dpv_restriction_mode' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'whitelist' );
+		update_post_meta( 10, '_dragonproductvisibility_visible_roles', array( 'customer' ) );
+		$GLOBALS['dpv_test_meta_write_fail'] = array( '_dragonproductvisibility_restriction_mode' );
 
 		$result = Customer_Visibility::save_rules( 10, 'blacklist', array(), array() );
 
 		$this->assertFalse( $result['saved'] );
 		$this->assertTrue( $result['restored'] );
-		$this->assertSame( 'whitelist', get_post_meta( 10, '_dpv_restriction_mode', true ), 'the mode may not be left flipped when the rest of the save did not land' );
-		$this->assertSame( array( 'customer' ), get_post_meta( 10, '_dpv_visible_roles', true ), 'the role list must be put back with it' );
+		$this->assertSame( 'whitelist', get_post_meta( 10, '_dragonproductvisibility_restriction_mode', true ), 'the mode may not be left flipped when the rest of the save did not land' );
+		$this->assertSame( array( 'customer' ), get_post_meta( 10, '_dragonproductvisibility_visible_roles', true ), 'the role list must be put back with it' );
 	}
 
 	public function test_storage_that_cannot_roll_back_is_not_wrapped_in_a_transaction(): void {
@@ -312,7 +312,7 @@ final class CustomerVisibilityTest extends TestCase {
 	public function test_an_unreadable_storage_engine_counts_as_non_transactional(): void {
 		// Restricted grants hide information_schema on some hosts.
 		$this->wpdb->default_engine = null;
-		update_post_meta( 10, '_dpv_restriction_mode', 'blacklist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'blacklist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 		);

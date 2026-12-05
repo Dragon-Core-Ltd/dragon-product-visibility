@@ -107,6 +107,21 @@ final class Fake_Wpdb {
 				return false;
 			}
 		}
+		if ( preg_match( '/^UPDATE `(wp_postmeta|wp_usermeta)` SET meta_key = CASE meta_key (.*) ELSE meta_key END WHERE meta_key IN \((.*)\)$/s', $sql, $m ) ) {
+			preg_match_all( "/WHEN '([^']+)' THEN '([^']+)'/", $m[2], $pairs, PREG_SET_ORDER );
+			$store = 'wp_usermeta' === $m[1] ? 'dpv_test_user_meta' : 'dpv_test_meta';
+			$count = 0;
+			foreach ( (array) $GLOBALS[ $store ] as $id => $meta ) {
+				foreach ( $pairs as $pair ) {
+					if ( array_key_exists( $pair[1], (array) $meta ) ) {
+						$GLOBALS[ $store ][ $id ][ $pair[2] ] = $meta[ $pair[1] ];
+						unset( $GLOBALS[ $store ][ $id ][ $pair[1] ] );
+						++$count;
+					}
+				}
+			}
+			return $count;
+		}
 		if ( ! $this->transactions_supported ) {
 			return 0;
 		}
@@ -155,7 +170,38 @@ final class Fake_Wpdb {
 		return 1;
 	}
 
+	/**
+	 * Meta store and key list of a "FROM `<meta table>` WHERE meta_key IN (...)" query.
+	 *
+	 * @return array{0: string, 1: string[]}|null
+	 */
+	private function meta_in_query( string $sql ): ?array {
+		if ( ! preg_match( "/FROM `(wp_postmeta|wp_usermeta)` WHERE meta_key IN \\(([^)]*)\\)/", $sql, $m ) ) {
+			return null;
+		}
+		preg_match_all( "/'([^']+)'/", $m[2], $keys );
+		return array( 'wp_usermeta' === $m[1] ? 'dpv_test_user_meta' : 'dpv_test_meta', $keys[1] );
+	}
+
+	/** Object IDs in a meta store holding any of the keys. */
+	private function meta_ids_with( string $store, array $keys ): array {
+		$ids = array();
+		foreach ( (array) ( $GLOBALS[ $store ] ?? array() ) as $id => $meta ) {
+			if ( array() !== array_intersect( $keys, array_keys( (array) $meta ) ) ) {
+				$ids[] = (string) $id;
+			}
+		}
+		return $ids;
+	}
+
 	public function get_var( string $sql ) {
+		if ( 0 === strpos( $sql, 'SELECT COUNT(*)' ) && null !== ( $in = $this->meta_in_query( $sql ) ) ) {
+			$count = 0;
+			foreach ( (array) ( $GLOBALS[ $in[0] ] ?? array() ) as $meta ) {
+				$count += count( array_intersect( $in[1], array_keys( (array) $meta ) ) );
+			}
+			return (string) $count;
+		}
 		if ( preg_match( "/FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE\\(\\) AND TABLE_NAME = '([^']+)'/", $sql, $m ) ) {
 			return array_key_exists( $m[1], $this->engines ) ? $this->engines[ $m[1] ] : $this->default_engine;
 		}
@@ -203,10 +249,13 @@ final class Fake_Wpdb {
 			}
 			return $out;
 		}
-		if ( false !== strpos( $sql, "SELECT DISTINCT post_id FROM wp_postmeta" ) && false !== strpos( $sql, '_dpv_restriction_mode' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT DISTINCT `' ) && null !== ( $in = $this->meta_in_query( $sql ) ) ) {
+			return $this->meta_ids_with( $in[0], $in[1] );
+		}
+		if ( false !== strpos( $sql, "SELECT DISTINCT post_id FROM wp_postmeta" ) && preg_match( "/meta_key = '([^']+)'/", $sql, $key ) ) {
 			$out = array();
 			foreach ( $GLOBALS['dpv_test_meta'] as $post_id => $meta ) {
-				$mode = $meta['_dpv_restriction_mode'] ?? null;
+				$mode = $meta[ $key[1] ] ?? null;
 				if ( $this->case_insensitive_mode_lookup && is_string( $mode ) ) {
 					$mode = strtolower( $mode );
 				}

@@ -60,7 +60,7 @@ final class WporgScanAjaxTest extends TestCase {
 	}
 
 	private function stored_roles() {
-		return $GLOBALS['dpv_test_meta'][10]['_dpv_visible_roles'] ?? null;
+		return $GLOBALS['dpv_test_meta'][10]['_dragonproductvisibility_visible_roles'] ?? null;
 	}
 
 	private function stored_customers(): array {
@@ -79,7 +79,7 @@ final class WporgScanAjaxTest extends TestCase {
 		$sent = $this->save();
 
 		$this->assertTrue( $sent->success );
-		$this->assertSame( 'whitelist', $GLOBALS['dpv_test_meta'][10]['_dpv_restriction_mode'] );
+		$this->assertSame( 'whitelist', $GLOBALS['dpv_test_meta'][10]['_dragonproductvisibility_restriction_mode'] );
 		$this->assertSame( array( 'customer' ), $this->stored_roles() );
 		$this->assertSame( array( 5, 7 ), $this->stored_customers() );
 	}

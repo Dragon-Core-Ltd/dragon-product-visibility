@@ -21,18 +21,77 @@ class Customer_Visibility {
 	/**
 	 * Meta key for the restriction mode.
 	 */
-	const MODE_META = '_dpv_restriction_mode';
+	const MODE_META = '_dragonproductvisibility_restriction_mode';
 
 	/**
 	 * Meta key for the role list.
 	 */
-	const ROLES_META = '_dpv_visible_roles';
+	const ROLES_META = '_dragonproductvisibility_visible_roles';
+
+	/**
+	 * Restriction mode meta key used before 1.0.15.
+	 */
+	const LEGACY_MODE_META = '_dpv_restriction_mode';
+
+	/**
+	 * Role list meta key used before 1.0.15.
+	 */
+	const LEGACY_ROLES_META = '_dpv_visible_roles';
+
+	/**
+	 * Set once the product meta has been moved to the current keys.
+	 */
+	const META_MIGRATED_OPTION = 'dragonproductvisibility_meta_keys_migrated';
 
 	/**
 	 * Storage engines that honour START TRANSACTION and ROLLBACK. Anything else,
 	 * including an engine that cannot be read, is treated as non-transactional.
 	 */
 	const TRANSACTIONAL_ENGINES = array( 'innodb', 'xtradb' );
+
+	/**
+	 * Meta key the restriction mode is stored under on this site: the legacy
+	 * key until the rename has been confirmed, so a migration that did not
+	 * finish never reads a restricted product as unrestricted.
+	 *
+	 * @return string
+	 */
+	public static function mode_key(): string {
+		return self::meta_migrated() ? self::MODE_META : self::LEGACY_MODE_META;
+	}
+
+	/**
+	 * Meta key the role list is stored under on this site.
+	 *
+	 * @return string
+	 */
+	public static function roles_key(): string {
+		return self::meta_migrated() ? self::ROLES_META : self::LEGACY_ROLES_META;
+	}
+
+	/**
+	 * Sites (blog IDs) whose rename was confirmed in this request, so the
+	 * current keys are used even if storing the done flag failed.
+	 *
+	 * @var array<int, bool>
+	 */
+	private static array $confirmed_sites = array();
+
+	/**
+	 * Record that the current site's product meta is on the current keys.
+	 */
+	public static function confirm_meta_migrated(): void {
+		self::$confirmed_sites[ get_current_blog_id() ] = true;
+	}
+
+	/**
+	 * Whether the product meta rename has been confirmed on this site.
+	 *
+	 * @return bool
+	 */
+	private static function meta_migrated(): bool {
+		return isset( self::$confirmed_sites[ get_current_blog_id() ] ) || (bool) get_option( self::META_MIGRATED_OPTION );
+	}
 
 	/**
 	 * Customer visibility table name (with prefix).
@@ -155,14 +214,14 @@ class Customer_Visibility {
 
 		$ops[] = array(
 			'type'    => 'meta',
-			'key'     => self::ROLES_META,
+			'key'     => self::roles_key(),
 			'value'   => $roles,
 			'restore' => $previous['roles'],
 		);
 
 		$ops[] = array(
 			'type'    => 'meta',
-			'key'     => self::MODE_META,
+			'key'     => self::mode_key(),
 			'value'   => $mode,
 			'restore' => $previous['mode'],
 		);
@@ -430,13 +489,13 @@ class Customer_Visibility {
 		global $wpdb;
 
 		$failed = false;
-		$mode   = self::read_meta( $product_id, self::MODE_META, $failed );
+		$mode   = self::read_meta( $product_id, self::mode_key(), $failed );
 
 		if ( $failed ) {
 			return null;
 		}
 
-		$roles = self::read_meta( $product_id, self::ROLES_META, $failed );
+		$roles = self::read_meta( $product_id, self::roles_key(), $failed );
 
 		if ( $failed ) {
 			return null;

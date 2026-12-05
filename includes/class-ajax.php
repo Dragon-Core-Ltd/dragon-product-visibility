@@ -70,7 +70,7 @@ class Ajax {
 
 		if ( strlen( $search_term ) < 1 ) {
 			// Return recent customers if no search term
-			$recent_customers = get_user_meta( get_current_user_id(), 'dpv_recent_customer_searches', true );
+			$recent_customers = get_user_meta( get_current_user_id(), Plugin::RECENT_SEARCHES_META, true );
 			if ( ! empty( $recent_customers ) && is_array( $recent_customers ) ) {
 				$query = new \WP_User_Query(
 					array(

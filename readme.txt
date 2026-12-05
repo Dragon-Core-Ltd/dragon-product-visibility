@@ -1,4 +1,4 @@
-=== Dragon Product Visibility for WooCommerce ===
+=== Dragon Product Visibility ===
 Contributors: dragoncoreltd
 Tags: woocommerce, product visibility, customer restrictions, role based access, private products
 Requires at least: 6.2
@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 8.0
 WC requires at least: 7.0
 WC tested up to: 10.4
-Stable tag: 1.0.14
+Stable tag: 1.0.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,12 @@ Yes, the plugin declares HPOS compatibility.
 
 == Changelog ==
 
+= 1.0.15 =
+* The plugin is now called Dragon Product Visibility. It still works only with WooCommerce, and nothing changes in your shop.
+* Your product rules, the uninstall opt-in and the dismissed WooCommerce notice move to new names once, on the first page load after the update. Products stay hidden from the right customers throughout.
+* The uninstall opt-in is now `wp option update dragonproductvisibility_delete_data_on_uninstall 1`. The old name still works if you set it before updating.
+* Uninstall with the opt-in now removes only this plugin's own settings and data, never another plugin's.
+
 = 1.0.14 =
 * Security: a hidden product's name, stock or address is no longer given away by the Store API cart (adding it by ID now gets a plain "no access" error), by WooCommerce checkout links, by the add-to-cart error redirect, by address redirects such as ?p=, ?attachment_id= or a mistyped product URL, or by the site comments feed. Reviews of a hidden product are refused, through the review form and through the REST API.
 * Fixed: on sites with a persistent object cache, WooCommerce's product and review widgets and the older product grid blocks could show one visitor's product list to another. Visitors with hidden products now get their own list. Widget and product grid output cached before this update clears at the next product save or WooCommerce cache reset.
@@ -171,6 +177,9 @@ Yes, the plugin declares HPOS compatibility.
 * WooCommerce blocks support
 
 == Upgrade Notice ==
+
+= 1.0.15 =
+Renamed to Dragon Product Visibility. Product rules move to new names automatically on the first page load, and uninstall removes only this plugin's own data.
 
 = 1.0.14 =
 Hidden products are no longer named in cart errors, checkout links, feeds or redirects, and category and tag rules can target every role. Widget and product grid caches from before the update clear at the next product save or WooCommerce cache reset.

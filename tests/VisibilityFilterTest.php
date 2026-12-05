@@ -39,7 +39,7 @@ final class VisibilityFilterTest extends TestCase {
 		);
 
 		// Whitelisted for nobody the shopper matches.
-		$GLOBALS['dpv_test_meta'][ self::RESTRICTED ]['_dpv_restriction_mode'] = 'whitelist';
+		$GLOBALS['dpv_test_meta'][ self::RESTRICTED ]['_dragonproductvisibility_restriction_mode'] = 'whitelist';
 
 		$this->filter = ( new \ReflectionClass( Visibility_Filter::class ) )->newInstanceWithoutConstructor();
 	}
@@ -283,7 +283,7 @@ final class VisibilityFilterTest extends TestCase {
 
 	public function test_store_api_sibling_routes_are_not_treated_as_slugs(): void {
 		$GLOBALS['dpv_test_posts'][900] = $this->post( 900, 'product', 0, 'reviews' );
-		$GLOBALS['dpv_test_meta'][900]['_dpv_restriction_mode'] = 'whitelist';
+		$GLOBALS['dpv_test_meta'][900]['_dragonproductvisibility_restriction_mode'] = 'whitelist';
 
 		$this->assertNull( $this->rest( '/wc/store/v1/products/reviews' ) );
 		$this->assertNull( $this->rest( '/wc/store/v1/products/Reviews' ) );

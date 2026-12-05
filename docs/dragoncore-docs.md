@@ -24,4 +24,4 @@ Category and tag counts, and category listings (the shop's category grid, a cate
 A rule on a category automatically covers its sub-categories. A visibility rule set on an individual product (the per-product **Visibility Restrictions** tab) always takes precedence over a category or tag rule. Managing rules requires the `manage_woocommerce` capability.
 
 ## Data & privacy
-Restriction mode and role rules are stored as product metadata; per-customer visibility lives in the plugin's own database table in your database. **Uninstall keeps rules by default** (`wp option update dpv_delete_data_on_uninstall 1` to opt into deletion).
+Restriction mode and role rules are stored as product metadata; per-customer visibility lives in the plugin's own database table in your database. **Uninstall keeps rules by default** (`wp option update dragonproductvisibility_delete_data_on_uninstall 1` to opt into deletion; before 1.0.15 the option was `dpv_delete_data_on_uninstall`, which still counts).

@@ -79,8 +79,8 @@ final class RestrictedSetTest extends TestCase {
 	}
 
 	private function rule( int $id, string $mode, array $roles ): void {
-		$GLOBALS['dpv_test_meta'][ $id ]['_dpv_restriction_mode'] = $mode;
-		$GLOBALS['dpv_test_meta'][ $id ]['_dpv_visible_roles']    = $roles;
+		$GLOBALS['dpv_test_meta'][ $id ]['_dragonproductvisibility_restriction_mode'] = $mode;
+		$GLOBALS['dpv_test_meta'][ $id ]['_dragonproductvisibility_visible_roles']    = $roles;
 	}
 
 	private function filter(): Visibility_Filter {

@@ -117,8 +117,8 @@ global \$wpdb;
 \$rows = array_map( 'intval', (array) \$wpdb->get_col( \$wpdb->prepare( "SELECT customer_id FROM {\$wpdb->prefix}dpv_customer_visibility WHERE product_id = %d ORDER BY customer_id", $1 ) ) );
 echo wp_json_encode(
 	array(
-		'mode'      => get_post_meta( $1, '_dpv_restriction_mode', true ),
-		'roles'     => get_post_meta( $1, '_dpv_visible_roles', true ),
+		'mode'      => get_post_meta( $1, '_dragonproductvisibility_restriction_mode', true ),
+		'roles'     => get_post_meta( $1, '_dragonproductvisibility_visible_roles', true ),
 		'customers' => \$rows,
 	),
 	JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
@@ -787,7 +787,7 @@ $product->set_regular_price( '9' );
 $product->set_manage_stock( true );
 $product->set_stock_quantity( 2 );
 $id = $product->save();
-update_post_meta( $id, '_dpv_restriction_mode', 'whitelist' );
+update_post_meta( $id, '_dragonproductvisibility_restriction_mode', 'whitelist' );
 echo $id;
 PHP
 )"

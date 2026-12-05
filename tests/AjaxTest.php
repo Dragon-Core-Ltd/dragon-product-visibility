@@ -74,7 +74,7 @@ final class AjaxTest extends TestCase {
 		$this->assertFalse( $sent->success, 'a generic products capability must not allow editing any product id' );
 		$this->assertContains( array( 'edit_post', array( 10 ) ), $checked );
 		$this->assertSame( array(), $this->wpdb->queries );
-		$this->assertSame( '', get_post_meta( 10, '_dpv_restriction_mode', true ) );
+		$this->assertSame( '', get_post_meta( 10, '_dragonproductvisibility_restriction_mode', true ) );
 	}
 
 	public function test_error_response_when_an_insert_fails(): void {
@@ -91,7 +91,7 @@ final class AjaxTest extends TestCase {
 
 	public function test_error_response_describes_the_stored_rules_when_they_could_not_be_restored(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'blacklist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'blacklist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 			array( 'product_id' => 10, 'customer_id' => 5 ),

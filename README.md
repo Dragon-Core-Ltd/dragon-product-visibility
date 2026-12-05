@@ -1,4 +1,4 @@
-# Dragon Product Visibility for WooCommerce
+# Dragon Product Visibility
 
 **Restrict WooCommerce product visibility by specific customers or user roles. Simple per-customer restrictions without complex membership plugins.**
 
@@ -28,6 +28,6 @@ Part of the [Dragon Core](https://dragoncore.ltd) plugin family — download it 
 
 ## License
 
-Dragon Product Visibility for WooCommerce is free software, released under the [GNU General Public License v2.0 or later](https://www.gnu.org/licenses/gpl-2.0.html). See [`LICENSE`](LICENSE).
+Dragon Product Visibility is free software, released under the [GNU General Public License v2.0 or later](https://www.gnu.org/licenses/gpl-2.0.html). See [`LICENSE`](LICENSE).
 
 Built by [Dragon Core](https://dragoncore.ltd).

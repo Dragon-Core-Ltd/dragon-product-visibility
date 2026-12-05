@@ -42,6 +42,7 @@ final class Plugin {
 	private function __construct() {
 		self::migrate_legacy_prefix();
 		$this->includes();
+		self::migrate_short_prefix_keys();
 		$this->init_hooks();
 	}
 
@@ -87,6 +88,136 @@ final class Plugin {
 		}
 
 		update_option( 'dragonproductvisibility_legacy_prefix_migrated', 1, true );
+	}
+
+	/**
+	 * User meta: the WooCommerce-required notice was dismissed.
+	 */
+	const NOTICE_DISMISSED_META = 'dragonproductvisibility_wc_notice_dismissed';
+
+	/**
+	 * User meta: customers recently picked in the product screen search.
+	 */
+	const RECENT_SEARCHES_META = 'dragonproductvisibility_recent_customer_searches';
+
+	/**
+	 * User meta keys renamed in 1.0.15, old => new.
+	 */
+	const USER_META_RENAMES = array(
+		'dpv_wc_notice_dismissed'      => self::NOTICE_DISMISSED_META,
+		'dpv_recent_customer_searches' => self::RECENT_SEARCHES_META,
+	);
+
+	/**
+	 * Uninstall opt-in option, before and since 1.0.15.
+	 */
+	const LEGACY_OPT_IN_OPTION = 'dpv_delete_data_on_uninstall';
+	const OPT_IN_OPTION        = 'dragonproductvisibility_delete_data_on_uninstall';
+
+	/**
+	 * Move the uninstall opt-in, the product meta and the user meta off the
+	 * three-letter dpv_ prefix (1.0.15).
+	 *
+	 * Runs on every request type before any visibility decision, so a shop
+	 * that auto-updates never serves a product without its rules. Each product
+	 * meta row is renamed by one UPDATE, so the mode and the role list move
+	 * together; the done flag is only set once no legacy row is left, and until
+	 * then Customer_Visibility keeps reading the legacy keys. Meta caches of
+	 * every renamed row are cleared, because a persistent object cache would
+	 * otherwise keep serving the old key names.
+	 */
+	private static function migrate_short_prefix_keys(): void {
+		if ( get_option( Customer_Visibility::META_MIGRATED_OPTION ) ) {
+			return;
+		}
+
+		// The opt-in: copied unless the new name is already set, and the old
+		// name removed once the new one reads back. uninstall.php reads both
+		// names, so a failure here never loses the owner's choice.
+		$legacy_opt_in = get_option( self::LEGACY_OPT_IN_OPTION, null );
+		if ( null !== $legacy_opt_in ) {
+			add_option( self::OPT_IN_OPTION, $legacy_opt_in, '', false );
+			if ( null !== get_option( self::OPT_IN_OPTION, null ) ) {
+				delete_option( self::LEGACY_OPT_IN_OPTION );
+			}
+		}
+
+		global $wpdb;
+
+		// User meta first: if it does not move, stop before the product meta,
+		// so the product meta and the done flag can never disagree.
+		if ( ! self::rename_meta_keys( $wpdb->usermeta, 'user_id', 'user_meta', self::USER_META_RENAMES ) ) {
+			return;
+		}
+
+		$product_meta = array(
+			Customer_Visibility::LEGACY_MODE_META  => Customer_Visibility::MODE_META,
+			Customer_Visibility::LEGACY_ROLES_META => Customer_Visibility::ROLES_META,
+		);
+		if ( ! self::rename_meta_keys( $wpdb->postmeta, 'post_id', 'post_meta', $product_meta ) ) {
+			return;
+		}
+
+		// Known for this request even if the flag cannot be stored; a later
+		// request then repeats the check, finds nothing left and stores it.
+		Customer_Visibility::confirm_meta_migrated();
+		update_option( Customer_Visibility::META_MIGRATED_OPTION, 1, true );
+	}
+
+	/**
+	 * Rename two meta keys in one statement and confirm neither is left.
+	 *
+	 * @param string                $table     Meta table.
+	 * @param string                $id_column Object ID column (post_id or user_id).
+	 * @param string                $group     Object cache group of the meta.
+	 * @param array<string, string> $renames   Two old key => new key pairs.
+	 * @return bool True when no row carries an old key afterwards.
+	 */
+	private static function rename_meta_keys( string $table, string $id_column, string $group, array $renames ): bool {
+		global $wpdb;
+
+		list( $old_a, $old_b ) = array_keys( $renames );
+		list( $new_a, $new_b ) = array_values( $renames );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off rename of the plugin's own meta keys.
+		$wpdb->last_error = '';
+		$ids              = $wpdb->get_col(
+			$wpdb->prepare( 'SELECT DISTINCT %i FROM %i WHERE meta_key IN (%s, %s)', $id_column, $table, $old_a, $old_b )
+		);
+		if ( '' !== (string) $wpdb->last_error ) {
+			return false;
+		}
+
+		if ( array() !== $ids ) {
+			$updated = $wpdb->query(
+				$wpdb->prepare(
+					'UPDATE %i SET meta_key = CASE meta_key WHEN %s THEN %s WHEN %s THEN %s ELSE meta_key END WHERE meta_key IN (%s, %s)',
+					$table,
+					$old_a,
+					$new_a,
+					$old_b,
+					$new_b,
+					$old_a,
+					$old_b
+				)
+			);
+
+			foreach ( $ids as $id ) {
+				wp_cache_delete( (int) $id, $group );
+			}
+
+			if ( false === $updated ) {
+				return false;
+			}
+		}
+
+		$wpdb->last_error = '';
+		$left             = $wpdb->get_var(
+			$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE meta_key IN (%s, %s)', $table, $old_a, $old_b )
+		);
+		// phpcs:enable
+
+		return '' === (string) $wpdb->last_error && '0' === (string) $left;
 	}
 
 	/**
@@ -178,14 +309,14 @@ final class Plugin {
 		}
 
 		// Don't show if user dismissed the notice.
-		$dismissed = get_user_meta( get_current_user_id(), 'dpv_wc_notice_dismissed', true );
+		$dismissed = get_user_meta( get_current_user_id(), self::NOTICE_DISMISSED_META, true );
 		if ( $dismissed ) {
 			return;
 		}
 
 		// Handle dismissal via AJAX.
 		if ( isset( $_GET['dragonproductvisibility_dismiss_wc_notice'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ?? '' ) ), 'dragonproductvisibility_dismiss_notice' ) ) {
-			update_user_meta( get_current_user_id(), 'dpv_wc_notice_dismissed', 1 );
+			update_user_meta( get_current_user_id(), self::NOTICE_DISMISSED_META, 1 );
 			return;
 		}
 
@@ -193,7 +324,7 @@ final class Plugin {
 		?>
 		<div class="notice notice-warning is-dismissible" data-dpv-notice="wc-required">
 			<p>
-				<?php echo esc_html__( 'Dragon Product Visibility for WooCommerce requires WooCommerce to be installed and active.', 'dragon-product-visibility' ); ?>
+				<?php echo esc_html__( 'Dragon Product Visibility requires WooCommerce to be installed and active.', 'dragon-product-visibility' ); ?>
 				<a href="<?php echo esc_url( $dismiss_url ); ?>" style="margin-left: 10px;"><?php esc_html_e( 'Dismiss permanently', 'dragon-product-visibility' ); ?></a>
 			</p>
 		</div>

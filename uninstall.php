@@ -16,7 +16,11 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 // opted in (the "Delete all data on uninstall" setting). Without the opt-in,
 // tables and options survive so a reinstall picks up exactly where it left off.
 // Only a clear yes counts: the words false, no and off are truthy strings.
-$dragonproductvisibility_opt_in = get_option( 'dpv_delete_data_on_uninstall' );
+// The pre-1.0.15 name is read too, for a site that never loaded 1.0.15.
+$dragonproductvisibility_opt_in = get_option( 'dragonproductvisibility_delete_data_on_uninstall', null );
+if ( null === $dragonproductvisibility_opt_in ) {
+	$dragonproductvisibility_opt_in = get_option( 'dpv_delete_data_on_uninstall' );
+}
 if ( is_string( $dragonproductvisibility_opt_in ) ) {
 	$dragonproductvisibility_opt_in = strtolower( trim( $dragonproductvisibility_opt_in ) );
 }
@@ -29,17 +33,45 @@ global $wpdb;
 // Drop the customer visibility table.
 $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'dpv_customer_visibility' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Table removal on uninstall.
 
-// Delete all plugin options (current namespace-derived prefix and the
-// pre-1.0.1 dpv_ prefix, in case an install never ran the migration).
-$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'dragonproductvisibility\_%' OR option_name LIKE 'dpv\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+// Only the plugin's own names are deleted, current and from earlier releases,
+// so another plugin's data under a similar prefix is never touched.
+$dragonproductvisibility_options = array(
+	'dragonproductvisibility_version',
+	'dragonproductvisibility_db_version',
+	'dragonproductvisibility_bulk_rules',
+	'dragonproductvisibility_legacy_prefix_migrated',
+	'dragonproductvisibility_meta_keys_migrated',
+	'dragonproductvisibility_restriction_mode',
+	'dragonproductvisibility_hide_restricted_completely',
+	'dragonproductvisibility_show_message_on_direct_access',
+	'dragonproductvisibility_restricted_redirect',
+	'dragonproductvisibility_delete_data_on_uninstall',
+	'dpv_version',
+	'dpv_db_version',
+	'dpv_restriction_mode',
+	'dpv_hide_restricted_completely',
+	'dpv_show_message_on_direct_access',
+	'dpv_restricted_redirect',
+	'dpv_delete_data_on_uninstall',
+);
+foreach ( $dragonproductvisibility_options as $dragonproductvisibility_name ) {
+	delete_option( $dragonproductvisibility_name );
+}
 
-// Delete all post meta. Meta keys were deliberately left on the dpv_ prefix
-// (meta keys are matched by exact name), so both forms are removed here.
-$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE 'dpv\_%' OR meta_key LIKE '\_dpv\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+foreach ( array( 'dragonproductvisibility_activated', 'dragonproductvisibility_table_checked', 'dpv_activated' ) as $dragonproductvisibility_name ) {
+	delete_transient( $dragonproductvisibility_name );
+}
 
-// Delete all user meta.
-$wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE 'dpv\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+foreach ( array( '_dragonproductvisibility_restriction_mode', '_dragonproductvisibility_visible_roles', '_dpv_restriction_mode', '_dpv_visible_roles' ) as $dragonproductvisibility_name ) {
+	delete_post_meta_by_key( $dragonproductvisibility_name );
+}
 
-// Delete any transients (both prefixes).
-$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%\_transient\_dragonproductvisibility\_%' OR option_name LIKE '%\_transient\_dpv\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%\_transient\_timeout\_dragonproductvisibility\_%' OR option_name LIKE '%\_transient\_timeout\_dpv\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$dragonproductvisibility_user_meta = array(
+	'dragonproductvisibility_wc_notice_dismissed',
+	'dragonproductvisibility_recent_customer_searches',
+	'dpv_wc_notice_dismissed',
+	'dpv_recent_customer_searches',
+);
+foreach ( $dragonproductvisibility_user_meta as $dragonproductvisibility_name ) {
+	delete_metadata( 'user', 0, $dragonproductvisibility_name, '', true );
+}

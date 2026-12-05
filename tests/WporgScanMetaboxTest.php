@@ -41,7 +41,7 @@ final class WporgScanMetaboxTest extends TestCase {
 	}
 
 	private function stored_roles() {
-		return $GLOBALS['dpv_test_meta'][10]['_dpv_visible_roles'] ?? null;
+		return $GLOBALS['dpv_test_meta'][10]['_dragonproductvisibility_visible_roles'] ?? null;
 	}
 
 	private function stored_customers(): array {
@@ -60,7 +60,7 @@ final class WporgScanMetaboxTest extends TestCase {
 	public function test_accepts_the_nonce_of_its_own_action(): void {
 		Product_Metabox::instance()->save_product_data( 10 );
 
-		$this->assertSame( 'blacklist', $GLOBALS['dpv_test_meta'][10]['_dpv_restriction_mode'] );
+		$this->assertSame( 'blacklist', $GLOBALS['dpv_test_meta'][10]['_dragonproductvisibility_restriction_mode'] );
 		$this->assertSame( array( 'customer' ), $this->stored_roles() );
 		$this->assertSame( array( 5, 7 ), $this->stored_customers() );
 	}
@@ -211,6 +211,6 @@ final class WporgScanMetaboxTest extends TestCase {
 
 		Product_Metabox::instance()->save_product_data( 10 );
 
-		$this->assertSame( 'none', $GLOBALS['dpv_test_meta'][10]['_dpv_restriction_mode'] );
+		$this->assertSame( 'none', $GLOBALS['dpv_test_meta'][10]['_dragonproductvisibility_restriction_mode'] );
 	}
 }

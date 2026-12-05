@@ -55,7 +55,7 @@ final class ProductMetaboxTest extends TestCase {
 
 	public function test_a_failed_save_that_changed_the_stored_rules_is_flagged_as_a_partial_save(): void {
 		$this->wpdb->use_non_transactional_storage();
-		update_post_meta( 10, '_dpv_restriction_mode', 'blacklist' );
+		update_post_meta( 10, '_dragonproductvisibility_restriction_mode', 'blacklist' );
 		$this->wpdb->rows['wp_dpv_customer_visibility'] = array(
 			array( 'product_id' => 10, 'customer_id' => 3 ),
 			array( 'product_id' => 10, 'customer_id' => 5 ),

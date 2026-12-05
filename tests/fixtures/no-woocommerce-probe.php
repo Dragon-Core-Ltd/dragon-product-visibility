@@ -45,7 +45,7 @@ try {
 			'post_name'   => 'secret-widget',
 		),
 	);
-	$GLOBALS['dpv_test_meta'][10]['_dpv_restriction_mode'] = 'whitelist';
+	$GLOBALS['dpv_test_meta'][10]['_dragonproductvisibility_restriction_mode'] = 'whitelist';
 
 	// Plugin bootstrap in a front-end, an AJAX and an admin request registers
 	// no WooCommerce-dependent hooks.

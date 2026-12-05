@@ -40,7 +40,7 @@ final class HiddenProductRoutesTest extends TestCase {
 			self::VISIBLE_IMAGE    => $this->post( self::VISIBLE_IMAGE, 'attachment', self::VISIBLE, 'open-photo' ),
 		);
 
-		$GLOBALS['dpv_test_meta'][ self::HIDDEN ]['_dpv_restriction_mode'] = 'whitelist';
+		$GLOBALS['dpv_test_meta'][ self::HIDDEN ]['_dragonproductvisibility_restriction_mode'] = 'whitelist';
 
 		$this->filter                       = ( new \ReflectionClass( Visibility_Filter::class ) )->newInstanceWithoutConstructor();
 		$GLOBALS['dpv_test_pre_get_posts'] = array( $this->filter, 'filter_product_pre_get_posts' );

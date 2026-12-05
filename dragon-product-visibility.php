@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Dragon Product Visibility for WooCommerce
+ * Plugin Name: Dragon Product Visibility
  * Plugin URI: https://dragoncore.ltd/plugins/dragon-product-visibility
  * Description: Restrict WooCommerce product visibility by specific customers or user roles. Products can be made exclusive to certain users without complex membership plugins.
- * Version: 1.0.14
+ * Version: 1.0.15
  * Author: Dragon Core
  * Author URI: https://dragoncore.ltd
  * License: GPL v2 or later
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- DRAGONPRODUCTVISIBILITY_ is the plugin prefix.
-define( 'DRAGONPRODUCTVISIBILITY_VERSION', '1.0.14' );
+define( 'DRAGONPRODUCTVISIBILITY_VERSION', '1.0.15' );
 define( 'DRAGONPRODUCTVISIBILITY_PLUGIN_FILE', __FILE__ );
 define( 'DRAGONPRODUCTVISIBILITY_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'DRAGONPRODUCTVISIBILITY_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -49,14 +49,6 @@ register_deactivation_hook( DRAGONPRODUCTVISIBILITY_PLUGIN_FILE, array( Install:
 function dpv(): Plugin {
 	return Plugin::instance();
 }
-
-/**
- * Load bundled translations.
- */
-function dragonproductvisibility_load_textdomain(): void {
-	load_plugin_textdomain( 'dragon-product-visibility', false, dirname( DRAGONPRODUCTVISIBILITY_PLUGIN_BASENAME ) . '/languages' );
-}
-add_action( 'init', __NAMESPACE__ . '\dragonproductvisibility_load_textdomain', 0 );
 
 // Initialize.
 add_action( 'plugins_loaded', __NAMESPACE__ . '\dpv' );

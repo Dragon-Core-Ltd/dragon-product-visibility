@@ -62,7 +62,7 @@ class Admin {
 
 		// Enqueue our admin script
 		wp_enqueue_script(
-			'dpv-admin',
+			'dragonproductvisibility-admin',
 			DRAGONPRODUCTVISIBILITY_PLUGIN_URL . 'assets/js/admin.js',
 			array( 'jquery', 'select2' ),
 			DRAGONPRODUCTVISIBILITY_VERSION,
@@ -71,7 +71,7 @@ class Admin {
 
 		// Enqueue our admin styles
 		wp_enqueue_style(
-			'dpv-admin',
+			'dragonproductvisibility-admin',
 			DRAGONPRODUCTVISIBILITY_PLUGIN_URL . 'assets/css/admin.css',
 			array(),
 			DRAGONPRODUCTVISIBILITY_VERSION
@@ -79,7 +79,7 @@ class Admin {
 
 		// Localize script
 		wp_localize_script(
-			'dpv-admin',
+			'dragonproductvisibility-admin',
 			'dragonproductvisibility_admin',
 			array(
 				'ajax_url' => admin_url( 'admin-ajax.php' ),

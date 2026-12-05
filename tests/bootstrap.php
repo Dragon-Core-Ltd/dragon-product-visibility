@@ -53,7 +53,9 @@ if ( ! function_exists( 'translate_user_role' ) ) {
 
 function dpv_test_reset(): \DragonProductVisibility\Tests\Fake_Wpdb {
 	$GLOBALS['wpdb']                       = new \DragonProductVisibility\Tests\Fake_Wpdb();
-	$GLOBALS['dpv_test_options']           = array();
+	// A site already on the 1.0.15 meta keys; migration tests clear this.
+	$GLOBALS['dpv_test_options']           = array( 'dragonproductvisibility_meta_keys_migrated' => 1 );
+	$GLOBALS['dpv_test_user_meta']         = array();
 	$GLOBALS['dpv_test_option_write_fail'] = false;
 	$GLOBALS['dpv_test_meta']              = array();
 	$GLOBALS['dpv_test_meta_write_fail']   = array();
@@ -96,7 +98,19 @@ function dpv_test_reset(): \DragonProductVisibility\Tests\Fake_Wpdb {
 	$_POST                                 = array();
 	$_GET                                  = array();
 	$_REQUEST                              = array();
+	dpv_test_reset_confirmed_sites();
 	return $GLOBALS['wpdb'];
+}
+
+/**
+ * Forget the in-request record of confirmed meta renames, as a new request would.
+ */
+function dpv_test_reset_confirmed_sites(): void {
+	if ( class_exists( '\\DragonProductVisibility\\Customer_Visibility', false ) ) {
+		$confirmed = new \ReflectionProperty( '\\DragonProductVisibility\\Customer_Visibility', 'confirmed_sites' );
+		$confirmed->setAccessible( true );
+		$confirmed->setValue( null, array() );
+	}
 }
 
 function __( $text, $domain = 'default' ) {
@@ -765,8 +779,33 @@ function wp_send_json( $response = null ) {
 }
 
 function get_user_meta( $user_id, $key = '', $single = false ) {
-	unset( $user_id, $key );
-	return $single ? '' : array();
+	$value = $GLOBALS['dpv_test_user_meta'][ (int) $user_id ][ $key ] ?? null;
+	if ( null === $value ) {
+		return $single ? '' : array();
+	}
+	return $single ? $value : array( $value );
+}
+
+// Core: removes the key from every object of the type when $delete_all is true; false when no row matched.
+function delete_metadata( $meta_type, $object_id, $meta_key, $meta_value = '', $delete_all = false ) {
+	unset( $meta_value );
+	$store = 'user' === $meta_type ? 'dpv_test_user_meta' : 'dpv_test_meta';
+	$found = false;
+	foreach ( (array) ( $GLOBALS[ $store ] ?? array() ) as $id => $meta ) {
+		if ( ! $delete_all && (int) $id !== (int) $object_id ) {
+			continue;
+		}
+		if ( array_key_exists( $meta_key, (array) $meta ) ) {
+			unset( $GLOBALS[ $store ][ $id ][ $meta_key ] );
+			$found = true;
+		}
+	}
+	return $found;
+}
+
+// Core: delete_metadata( 'post', null, $key, '', true ).
+function delete_post_meta_by_key( $post_meta_key ) {
+	return delete_metadata( 'post', null, $post_meta_key, '', true );
 }
 
 function wp_send_json_error( $data = null ) {
